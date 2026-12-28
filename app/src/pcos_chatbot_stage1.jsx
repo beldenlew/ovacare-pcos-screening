@@ -32,10 +32,10 @@ Irregular cycles: 2pts | Hirsutism: 3pts | Skin darkening: 3pts | Weight gain: 3
 Acne: 1.5pts | Hair loss: 1pt | BMI≥25: 2pts, BMI≥30: 4pts | Fast food: 1.5pts
 
 RISK CLASSIFICATION & TEST RECOMMENDATIONS (VALIDATED ON 541 PATIENTS):
-LOW (0-4 pts): 8.5% PCOS rate. No tests needed. Annual monitoring.
-MEDIUM (5-10 pts): 37.2% PCOS rate. Follow PRIMARY RECOMMENDATION below. GP consultation. IMPORTANT: Use Differential Diagnosis tab to rule out other conditions.
-HIGH (11-13 pts): 81.2% PCOS rate. Follow PRIMARY RECOMMENDATION below. Urgent evaluation. IMPORTANT: Use Differential Diagnosis tab to rule out thyroid, endometriosis, and other mimics.
-VERY HIGH (14+ pts): 90.9% PCOS rate. Follow PRIMARY RECOMMENDATION below. Immediate referral. IMPORTANT: Use Differential Diagnosis tab to exclude other conditions before confirming PCOS.
+LOW (under 5 pts): 8.5% PCOS rate. No tests needed. Annual monitoring.
+MEDIUM (5 to under 11 pts): 37.2% PCOS rate. Follow PRIMARY RECOMMENDATION below. GP consultation. IMPORTANT: Use Differential Diagnosis tab to rule out other conditions.
+HIGH (11 to under 14 pts): 81.2% PCOS rate. Follow PRIMARY RECOMMENDATION below. Urgent evaluation. IMPORTANT: Use Differential Diagnosis tab to rule out thyroid, endometriosis, and other mimics.
+VERY HIGH (14 pts or more): 90.9% PCOS rate. Follow PRIMARY RECOMMENDATION below. Immediate referral. IMPORTANT: Use Differential Diagnosis tab to exclude other conditions before confirming PCOS.
 
 ATYPICAL PCOS CLUSTERS: Only report if the MANDATORY ATYPICAL CLUSTER section is present in the report prompt. Do NOT self-assign clusters based on symptoms.
 
@@ -550,15 +550,6 @@ function formatMessage(text) {
     .replace(/\n/g, "<br/>");
 }
 
-function detectRiskLevel(text) {
-  const upper = text.toUpperCase();
-  if (upper.includes("VERY HIGH")) return "very-high";
-  if (upper.includes("HIGH RISK") || upper.includes("HIGH-RISK")) return "high";
-  if (upper.includes("MEDIUM RISK") || upper.includes("MODERATE RISK")) return "medium";
-  if (upper.includes("LOW RISK")) return "low";
-  return null;
-}
-
 function getRiskEmoji(level) {
   if (level === "very-high") return "🚨";
   if (level === "high") return "⚠️";
@@ -573,11 +564,35 @@ function getRiskLabel(level) {
   return "LOW RISK — Monitor Annually";
 }
 
+// The app asks these itself, so none can be skipped or reworded.
+const QUESTIONS = [
+  "What is the patient's age?",
+  "What is the patient's BMI or weight status?",
+  "Are the patient's menstrual cycles regular?",
+  "What is the patient's typical cycle length, in days?",
+  "Does the patient have excess hair growth (hirsutism)?",
+  "Does the patient have skin darkening (acanthosis nigricans)?",
+  "Does the patient have persistent acne?",
+  "Does the patient have hair loss (alopecia)?",
+  "How are the patient's diet and exercise?",
+];
+
+const askQuestion = (n) => `**Q${n}: ${QUESTIONS[n - 1]}**`;
+
+// Keeps the model's short acknowledgement and drops any question it adds.
+function shortLine(text, fallback) {
+  const line = (text || "").trim().split("\n")[0];
+  return line && line.length <= 160 && !line.includes("?") ? line : fallback;
+}
+
+// These replies only put the cursor in the text box.
+const TYPE_IT_REPLIES = ["I know my BMI", "I'll type my answer"];
+
 // Quick reply sets per question stage (Q1–Q9, pelvic pain removed)
 const QUICK_REPLIES_SETS = [
   ["I'm 18-24", "I'm 25-30", "I'm 31-35", "I'm 35-44"],
   ["I know my BMI", "I've had weight gain", "My weight is stable", "I'm not sure"],
-  ["Yes, irregular periods", "My periods are regular", "Very infrequent (>45 days)", "Skip this"],
+  ["No, irregular periods", "Yes, regular periods", "Very infrequent (>45 days)", "Skip this"],
   ["Skip", "I'll type my answer"],
   ["Yes, excess hair growth", "No, nothing unusual"],
   ["Yes, dark patches", "No, nothing like that"],
@@ -621,7 +636,7 @@ export default function PCOSChatbot() {
     patientAnswersRef.current = []; // reset answers for new session
 
     try {
-      const initPrompt = PCOS_CONTEXT + "\n\nGreet doctor and ask for patient age.";
+      const initPrompt = PCOS_CONTEXT + "\n\nIntroduce yourself to the doctor in one short sentence. Don't ask a question.";
 
       const data = await callGemini({
         contents: [{ role: "user", parts: [{ text: initPrompt }] }],
@@ -629,7 +644,11 @@ export default function PCOSChatbot() {
       });
 
       
-      const aiText = data.candidates?.[0]?.content?.parts?.[0]?.text || "Hello! I'm OvaCare AI. Let's start your PCOS screening. How old are you?";
+      const greeting = shortLine(
+        data.candidates?.[0]?.content?.parts?.[0]?.text,
+        "Hello, Doctor. I'm OvaCare AI. Let's start the assessment."
+      );
+      const aiText = `${greeting}\n\n${askQuestion(1)}`;
 
       setMessages([{ role: "ai", text: aiText, id: Date.now() }]);
       setConversationHistory([
@@ -638,7 +657,7 @@ export default function PCOSChatbot() {
       ]);
       setQuestionIndex(1);
     } catch (e) {
-      setMessages([{ role: "ai", text: "👋 Hello! I'm OvaCare AI, your PCOS screening assistant. I'll ask you 10 simple questions to assess your risk. How old are you?", id: Date.now() }]);
+      setMessages([{ role: "ai", text: `Hello, Doctor. I'm OvaCare AI. I'll ask nine short questions about the patient.\n\n${askQuestion(1)}`, id: Date.now() }]);
       setQuestionIndex(1);
     } finally {
       setIsLoading(false);
@@ -717,7 +736,7 @@ Validated score: ${computedAssessment.score} pts → ${computedAssessment.risk.l
       const standardRecommendation = getRecommendation();
 
       const systemGuide = questionIndex < 9
-        ? `Doctor provided: "${userText}". This answers Q${questionIndex}. Acknowledge briefly and immediately ask Q${nextQIdx}. One sentence.`
+        ? `Doctor provided: "${userText}". This answers Q${questionIndex}. Acknowledge it in one short sentence, with no advice. Don't ask a question: the app asks the next one.`
         : `Generate detailed clinical report. Use these PRE-COMPUTED values (do not change scores):
 ${atypicalPromptSection}
 Validated symptom score: ${computedAssessment?.score ?? "?"} points → ${computedAssessment?.risk?.level ?? "?"} risk (${computedAssessment?.risk?.pcosRate ?? "?"} PCOS rate in dataset)
@@ -731,7 +750,7 @@ SCORE CALCULATION:
 ${computedAssessment?.breakdown?.map((b) => `${b.item}: +${b.pts}pts`).join("\n") || "[list symptoms]"}
 TOTAL SCORE: ${computedAssessment?.score ?? "[X]"} points
 
-PCOS PROBABILITY: [~${computedAssessment?.estimatedProb ?? "X"}%]
+PCOS RATE AT THIS LEVEL: ${computedAssessment?.risk?.pcosRate ?? "[X]"} of patients in the 541-patient dataset
 RISK LEVEL: ${computedAssessment?.risk?.level ?? "[LOW/MEDIUM/HIGH/VERY HIGH]"}
 CONFIDENCE: [HIGH/MODERATE/LOW]
 
@@ -778,6 +797,9 @@ Max 220 words. ALWAYS mention Differential Diagnosis tab for MEDIUM+ risk.`;
 
       
       let aiText = data.candidates?.[0]?.content?.parts?.[0]?.text || "Thank you. Please continue.";
+      if (questionIndex < 9) {
+        aiText = `${shortLine(aiText, "Noted.")}\n\n${askQuestion(nextQIdx)}`;
+      }
 
       if (questionIndex >= 9 && atypicalBlock && !aiText.includes("ATYPICAL PCOS PROFILE")) {
         aiText = aiText + "\n\n" + atypicalBlock;
@@ -795,17 +817,10 @@ Max 220 words. ALWAYS mention Differential Diagnosis tab for MEDIUM+ risk.`;
       // Always progress to next question after receiving input
       setQuestionIndex(nextQIdx);
 
-      const risk =
-        detectRiskLevel(aiText) ||
-        (computedAssessment?.risk?.level === "VERY HIGH"
-          ? "very-high"
-          : computedAssessment?.risk?.level === "HIGH"
-            ? "high"
-            : computedAssessment?.risk?.level === "MEDIUM"
-              ? "medium"
-              : computedAssessment?.risk?.level === "LOW"
-                ? "low"
-                : null);
+      // The badge follows the calculated level, never the model's wording.
+      const risk = computedAssessment
+        ? computedAssessment.risk.level.toLowerCase().replace(" ", "-")
+        : null;
       if (risk) setResultLevel(risk);
 
       setMessages(prev => [
@@ -882,7 +897,7 @@ Max 220 words. ALWAYS mention Differential Diagnosis tab for MEDIUM+ risk.`;
               The symptom score was built on <strong>541 patients</strong> and separates PCOS from non-PCOS with an <strong>AUC of 0.86</strong> on that same data.
             </p>
             <p style={{ marginTop: 10 }}>
-              <strong>For Healthcare Providers:</strong> Input patient data through 10 clinical questions. 
+              <strong>For Healthcare Providers:</strong> Input patient data through nine clinical questions. 
               The system will generate a comprehensive report with risk assessment, test recommendations, 
               and atypical pattern detection. Takes <strong>~2 minutes</strong>.
             </p>
@@ -890,7 +905,7 @@ Max 220 words. ALWAYS mention Differential Diagnosis tab for MEDIUM+ risk.`;
               <span className="data-chip">🔬 AUC 0.86</span>
               <span className="data-chip">📊 541 Patients</span>
               <span className="data-chip">🏥 Evidence-Based</span>
-              <span className="data-chip">� PDF-Ready Output</span>
+              <span className="data-chip">📄 PDF-Ready Output</span>
               <span className="data-chip">⏱ ~2 Minutes</span>
             </div>
             <button
@@ -972,7 +987,11 @@ Max 220 words. ALWAYS mention Differential Diagnosis tab for MEDIUM+ risk.`;
                 <button
                   key={reply}
                   className="quick-reply-btn"
-                  onClick={() => sendMessage(reply)}
+                  onClick={() =>
+                    TYPE_IT_REPLIES.includes(reply)
+                      ? textareaRef.current?.focus()
+                      : sendMessage(reply)
+                  }
                   disabled={isLoading}
                 >
                   {reply}
