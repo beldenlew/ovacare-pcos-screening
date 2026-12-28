@@ -50,11 +50,12 @@ const SCORING_WEIGHTS = {
   bmi30: 4,
 };
 
+// Same cut-offs as analysis/calculate_risk_thresholds.py. Scores can end in .5.
 const RISK_THRESHOLDS = [
-  { max: 4, level: "LOW", pcosRate: "8.5%" },
-  { max: 10, level: "MEDIUM", pcosRate: "37.2%" },
-  { max: 13, level: "HIGH", pcosRate: "81.2%" },
-  { max: Infinity, level: "VERY HIGH", pcosRate: "90.9%" },
+  { below: 5, level: "LOW", pcosRate: "8.5%" },
+  { below: 11, level: "MEDIUM", pcosRate: "37.2%" },
+  { below: 14, level: "HIGH", pcosRate: "81.2%" },
+  { below: Infinity, level: "VERY HIGH", pcosRate: "90.9%" },
 ];
 
 function parseYesNo(text) {
@@ -76,9 +77,12 @@ function parseAge(text) {
 }
 
 function parseBmi(text) {
-  const m = (text || "").match(/bmi[:\s]*(\d{2}(?:\.\d+)?)/i);
-  if (m) return parseFloat(m[1]);
   const t = (text || "").toLowerCase();
+  // "BMI 25", "my BMI is 25", or just "25". A weight or a weight change isn't a BMI.
+  const named = t.match(/bmi\D{0,12}(\d{2}(?:\.\d+)?)/);
+  const isWeight = /\d\s*(kgs?|lbs?|pounds)\b(?!\s*\/)|gain|lost/.test(t);
+  const m = named || (isWeight ? null : t.match(/\b(\d{2}(?:\.\d+)?)(?!\d)/));
+  if (m && parseFloat(m[1]) <= 80) return parseFloat(m[1]);
   if (/obese|bmi.*3[0-9]|≥\s*30|over\s*30/.test(t)) return 32;
   if (/overweight|bmi.*2[5-9]|≥\s*25/.test(t)) return 27;
   if (/weight gain|gained weight/.test(t)) return 28;
@@ -89,9 +93,14 @@ function parseBmi(text) {
 
 function parseIrregularCycle(text) {
   const t = (text || "").toLowerCase();
+  // Q3 asks whether cycles are regular, so a bare "no" means irregular.
+  if (/\bnot irregular/.test(t)) return false;
   if (/irregular|infrequent|unpredictable|>\s*45|amenorrhea|oligomenorrhea/.test(t)) return true;
+  if (/(\bnot|n't)\s+(\w+\s+)?regular/.test(t)) return true;
   if (/regular|normal cycle/.test(t)) return false;
-  return parseYesNo(text);
+  if (/^\s*(no|nope|n)\b/.test(t)) return true;
+  if (/^\s*(yes|yeah|yep|y)\b/.test(t)) return false;
+  return null;
 }
 
 function parseFastFood(text) {
@@ -199,7 +208,7 @@ export function calculateSymptomScore(profile) {
 
 export function getRiskLevel(score) {
   for (const t of RISK_THRESHOLDS) {
-    if (score <= t.max) return { level: t.level, pcosRate: t.pcosRate };
+    if (score < t.below) return { level: t.level, pcosRate: t.pcosRate };
   }
   return { level: "VERY HIGH", pcosRate: "90.9%" };
 }
@@ -302,11 +311,6 @@ export function assessAtypicalPresentation(userMessages) {
   const lowScoreHidden = score <= 6 && cluster != null && clusterMatch.matchStrength >= 3;
   const isAtypical = lowScoreHidden && clusterMatch.confidence !== "NONE";
 
-  const estimatedProb = Math.min(
-    95,
-    Math.max(8, Math.round((score / 18) * 100 + (isAtypical ? 12 : 0)))
-  );
-
   return {
     profile,
     score,
@@ -317,7 +321,6 @@ export function assessAtypicalPresentation(userMessages) {
     clusterMatch,
     isAtypical,
     lowScoreHidden,
-    estimatedProb,
     meta: {
       source: clusterData.source,
       atypicalDefinition: clusterData.atypicalDefinition,
