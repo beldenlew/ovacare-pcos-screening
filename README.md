@@ -1,0 +1,89 @@
+# OvaCare AI: PCOS screening support for GPs
+
+A prototype that helps a doctor decide whether to investigate a patient for polycystic ovary syndrome (PCOS), using only what can be seen or asked in a short consultation.
+
+Built by team **hall8bros** for BioHackathon 2026 at Nanyang Technological University. The full deck is in [docs/slides.pdf](docs/slides.pdf).
+
+> This is a student prototype, not a medical device. Don't use it to diagnose or treat anyone.
+
+## What it does
+
+- **Assessment chatbot:** asks the doctor nine questions, works out a symptom score, and writes a short report with a risk level and suggested next tests.
+- **Atypical check:** flags low-scoring patients whose pattern looks like PCOS cases that a symptom model tends to miss.
+- **Differential diagnosis tool:** compares the symptoms and optional lab values against PCOS and five conditions that can look like it: endometriosis, hypothyroidism, hyperprolactinemia, non-classical CAH and premature ovarian insufficiency.
+
+The score and the risk level are calculated in code. The language model only runs the conversation and words the report.
+
+## Results
+
+The analysis uses 541 patient records, 177 of them with PCOS. The two models were tested on 109 patients held back from training.
+
+| Random Forest model | Inputs | Accuracy | AUC |
+|---|---|---|---|
+| Stage 1 | Symptoms and lifestyle only | 83% | 0.91 |
+| Stage 2 | Stage 1 plus blood tests and ultrasound | 90% | 0.95 |
+
+The chatbot uses a simpler points score, with an AUC of 0.86 on the full dataset. This is how often patients at each level had PCOS:
+
+| Risk level | Points | Patients | Had PCOS |
+|---|---|---|---|
+| Low | under 5 | 272 | 8.5% |
+| Medium | 5 to under 11 | 156 | 37.2% |
+| High | 11 to under 14 | 69 | 81.2% |
+| Very high | 14 or more | 44 | 90.9% |
+
+## Run the app
+
+You need Node.js 20.19 or newer and a Gemini API key from [Google AI Studio](https://aistudio.google.com/app/apikey).
+
+```
+cd app
+npm install
+cp .env.example .env.local
+npm run dev
+```
+
+Paste your key into `app/.env.local` before the last step, then open the address it prints. On Windows, use `copy` in place of `cp`.
+
+The key is sent from the browser, so run the app on your own computer only. Putting it online would show your key to anyone who visits. Without a key, the differential diagnosis tool still works and the chatbot doesn't.
+
+## Run the analysis
+
+1. Download the [PCOS dataset from Kaggle](https://www.kaggle.com/datasets/prasoonkottarathil/polycystic-ovary-syndrome-pcos). It isn't included here because it holds patient-level records.
+2. Save the workbook in `analysis/` as `(Main_Dataset)_PCOS_data_without_infertility.xlsx`.
+3. Then:
+
+```
+cd analysis
+pip install -r requirements.txt
+jupyter notebook pcos_analysis.ipynb
+python calculate_risk_thresholds.py
+```
+
+Keep the pinned scikit-learn version. A newer one trains slightly different models and finds fewer atypical cases.
+
+## What's in here
+
+| Path | Contents |
+|---|---|
+| `analysis/pcos_analysis.ipynb` | Both models, feature importance and clustering of atypical cases |
+| `analysis/calculate_risk_thresholds.py` | How the points and risk levels were set |
+| `analysis/extract_atypical_clusters.py` | Exports the two atypical patterns for the app |
+| `app/` | The React app |
+| `docs/slides.pdf` | Competition slides |
+
+## Limitations
+
+- **One region:** all the records come from hospitals in Kerala, India, so the score would need checking on other populations.
+- **No outside test:** the risk levels were set and measured on the same 541 patients, so expect lower accuracy on new ones.
+- **Very few atypical cases:** the two atypical patterns come from only 7 patients.
+- **Hand-set weights:** the differential tool in the app uses weights the team set by hand, guided by published research. The slides also report a six-condition Random Forest (95% accuracy), trained mostly on synthetic data. Its code isn't in this repo.
+- **Hair loss:** it adds 1 point in the app but was left out when the risk levels were measured, because of a column name mismatch. Including it moves the four PCOS rates to 8.3%, 34.6%, 73.8% and 93.1%.
+
+## Changes since the submission
+
+- API keys moved out of the code and into a local file.
+- The chatbot uses a newer Gemini model, because Google limits the original one to people who already used it.
+- The notebook now runs from top to bottom.
+- Answers such as "No acne" are no longer read as a yes when suggesting extra blood tests.
+- The accuracy shown in the app now matches the notebook.

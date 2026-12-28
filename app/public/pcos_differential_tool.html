@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PCOS Differential Diagnosis Tool — BioHackathon AY26</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.0.0/tabler-icons.min.css" />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --coral:        #D85A30;
+      --coral-dark:   #993C1D;
+      --coral-light:  #FAECE7;
+      --coral-mid:    #F0997B;
+      --teal:         #1D9E75;
+      --teal-light:   #E1F5EE;
+      --teal-mid:     #5DCAA5;
+      --purple:       #534AB7;
+      --purple-light: #EEEDFE;
+      --amber:        #BA7517;
+      --amber-light:  #FAEEDA;
+      --amber-mid:    #EF9F27;
+      --blue:         #185FA5;
+      --blue-light:   #E6F1FB;
+      --blue-mid:     #85B7EB;
+      --red:          #A32D2D;
+      --red-light:    #FCEBEB;
+      --red-mid:      #F09595;
+      --green:        #3B6D11;
+      --green-light:  #EAF3DE;
+      --pink:         #993556;
+      --pink-light:   #FBEAF0;
+      --gray:         #5F5E5A;
+      --gray-light:   #F1EFE8;
+
+      --text:         #1a1a1a;
+      --text2:        #6b6b6b;
+      --text3:        #999;
+      --bg:           #ffffff;
+      --bg2:          #f7f7f5;
+      --bg3:          #f0efe8;
+      --border:       rgba(0,0,0,0.10);
+      --border2:      rgba(0,0,0,0.18);
+      --radius-md:    8px;
+      --radius-lg:    12px;
+      --radius-xl:    16px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --text:   #f0ede8;
+        --text2:  #a8a49e;
+        --text3:  #6b6760;
+        --bg:     #1a1918;
+        --bg2:    #242220;
+        --bg3:    #2e2c2a;
+        --border: rgba(255,255,255,0.10);
+        --border2:rgba(255,255,255,0.18);
+        --coral-light: #3d1a0c;
+        --teal-light:  #062e1e;
+        --blue-light:  #06213d;
+        --red-light:   #3d0e0e;
+        --amber-light: #3d2006;
+        --green-light: #172604;
+        --pink-light:  #3d0e1e;
+        --gray-light:  #2c2c2a;
+        --purple-light:#1e1c3d;
+      }
+    }
+
+    html { font-size: 16px; -webkit-font-smoothing: antialiased; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg3);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 2rem 1rem;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 700px;
+      background: var(--bg);
+      border-radius: var(--radius-xl);
+      overflow: hidden;
+      border: 0.5px solid var(--border2);
+      box-shadow: 0 4px 32px rgba(0,0,0,0.08);
+    }
+
+    /* ── Header ── */
+    .header {
+      background: var(--coral);
+      padding: 1.75rem 1.75rem 1.25rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .header::before {
+      content: '';
+      position: absolute; top: -40px; right: -40px;
+      width: 160px; height: 160px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.07);
+    }
+    .header::after {
+      content: '';
+      position: absolute; bottom: -20px; right: 60px;
+      width: 80px; height: 80px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.05);
+    }
+    .header-badge {
+      font-size: 11px; font-weight: 500; letter-spacing: 0.08em;
+      background: rgba(255,255,255,0.22); color: rgba(255,255,255,0.95);
+      padding: 4px 12px; border-radius: 20px;
+      display: inline-block; margin-bottom: 10px;
+    }
+    .header h1 {
+      font-family: 'DM Serif Display', serif;
+      font-size: 26px; font-weight: 400; color: #fff;
+      line-height: 1.2; margin-bottom: 6px;
+    }
+    .header p { font-size: 13px; color: rgba(255,255,255,0.75); }
+
+    /* ── Tabs ── */
+    .stage-tabs {
+      display: flex;
+      border-bottom: 0.5px solid var(--border);
+      background: var(--bg);
+    }
+    .stage-tab {
+      flex: 1; padding: 14px 8px;
+      font-size: 13px; font-weight: 500; font-family: inherit;
+      color: var(--text2); border: none; background: none;
+      cursor: pointer; border-bottom: 2px solid transparent;
+      transition: all 0.2s;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .stage-tab:hover { color: var(--coral); }
+    .stage-tab.active { color: var(--coral); border-bottom-color: var(--coral); }
+    .stage-tab .num {
+      width: 22px; height: 22px; border-radius: 50%;
+      font-size: 11px; font-weight: 500;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--bg2); color: var(--text2);
+      transition: all 0.2s;
+    }
+    .stage-tab.active .num { background: var(--coral); color: #fff; }
+    .stage-tab.done .num { background: var(--teal); color: #fff; }
+
+    /* ── Panels ── */
+    .stage-panel { display: none; padding: 1.5rem; }
+    .stage-panel.active { display: block; }
+
+    /* ── Section labels ── */
+    .section-label {
+      font-size: 11px; font-weight: 500; letter-spacing: 0.07em;
+      color: var(--text3); text-transform: uppercase;
+      margin-bottom: 10px; margin-top: 1.25rem;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .section-label:first-child { margin-top: 0; }
+    .section-label::after {
+      content: ''; flex: 1; height: 0.5px; background: var(--border);
+    }
+
+    /* ── Form ── */
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+    @media (max-width: 500px) {
+      .form-grid, .form-grid-3 { grid-template-columns: 1fr 1fr; }
+    }
+
+    .form-group { display: flex; flex-direction: column; gap: 5px; }
+    .form-group label {
+      font-size: 12px; color: var(--text2); font-weight: 400;
+    }
+    .form-group input, .form-group select {
+      padding: 9px 12px;
+      border: 0.5px solid var(--border2);
+      border-radius: var(--radius-md);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px; font-family: inherit;
+      transition: border-color 0.15s, box-shadow 0.15s;
+      width: 100%;
+    }
+    .form-group input:focus, .form-group select:focus {
+      outline: none;
+      border-color: var(--coral);
+      box-shadow: 0 0 0 3px rgba(216,90,48,0.12);
+    }
+    .form-group input::placeholder { color: var(--text3); }
+
+    /* ── Toggle buttons ── */
+    .toggle-group { display: flex; flex-wrap: wrap; gap: 7px; }
+    .toggle-btn {
+      padding: 7px 14px;
+      border: 0.5px solid var(--border2);
+      border-radius: 20px;
+      font-size: 12px; font-family: inherit;
+      background: var(--bg); color: var(--text2);
+      cursor: pointer; transition: all 0.15s;
+      user-select: none;
+    }
+    .toggle-btn:hover { border-color: var(--coral); color: var(--coral); }
+    .toggle-btn.active {
+      background: var(--coral-light);
+      border-color: var(--coral);
+      color: var(--coral-dark);
+      font-weight: 500;
+    }
+
+    /* ── Score bar ── */
+    .score-wrap { margin-bottom: 0; }
+    .score-row {
+      display: flex; justify-content: space-between;
+      align-items: center; margin-bottom: 7px;
+    }
+    .score-row span { font-size: 13px; color: var(--text2); }
+    .score-row strong { font-size: 15px; font-weight: 500; color: var(--text); }
+    .score-bar-bg {
+      height: 8px; background: var(--bg2);
+      border-radius: 4px; overflow: hidden;
+    }
+    .score-bar-fill {
+      height: 100%; border-radius: 4px;
+      transition: width 0.4s ease, background 0.4s ease;
+    }
+
+    /* ── Risk card ── */
+    .risk-card {
+      padding: 14px 16px;
+      border-radius: var(--radius-lg);
+      border: 0.5px solid var(--border);
+      display: flex; align-items: center; gap: 14px;
+      background: var(--bg2);
+    }
+    .risk-icon { font-size: 28px; flex-shrink: 0; }
+    .risk-label {
+      font-size: 11px; font-weight: 500;
+      letter-spacing: 0.06em; text-transform: uppercase;
+    }
+    .risk-score { font-size: 24px; font-weight: 500; line-height: 1.1; }
+    .risk-desc { font-size: 12px; color: var(--text2); margin-top: 2px; line-height: 1.5; }
+
+    /* ── Proceed button ── */
+    .proceed-btn {
+      width: 100%; padding: 14px;
+      border-radius: var(--radius-lg);
+      background: var(--coral); color: #fff;
+      border: none; font-size: 14px; font-weight: 500;
+      font-family: inherit; cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .proceed-btn:hover { opacity: 0.88; }
+    .proceed-btn:active { transform: scale(0.98); }
+
+    /* ── Stage 2 output ── */
+    .stage1-summary {
+      background: var(--bg2);
+      border-radius: var(--radius-md);
+      padding: 11px 14px;
+      font-size: 12px; color: var(--text2);
+      line-height: 1.6; margin-bottom: 0;
+    }
+    .stage1-summary strong { color: var(--text); }
+
+    .red-flag {
+      background: var(--red-light);
+      border: 0.5px solid var(--red-mid);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+    }
+    .red-flag-title {
+      font-size: 13px; font-weight: 500;
+      color: var(--red); margin-bottom: 5px;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .red-flag-body {
+      font-size: 12px; color: #791F1F; line-height: 1.6;
+    }
+    @media (prefers-color-scheme: dark) {
+      .red-flag-body { color: #F09595; }
+    }
+
+    .prob-bar-row {
+      display: flex; align-items: center;
+      gap: 10px; margin-bottom: 5px;
+    }
+    .prob-cond {
+      font-size: 12px; width: 210px; flex-shrink: 0;
+      color: var(--text);
+    }
+    .prob-bg {
+      flex: 1; height: 10px; background: var(--bg2);
+      border-radius: 5px; overflow: hidden;
+    }
+    .prob-fill {
+      height: 100%; border-radius: 5px;
+      transition: width 0.6s ease;
+    }
+    .prob-pct {
+      font-size: 12px; width: 36px; text-align: right;
+      color: var(--text2); flex-shrink: 0;
+    }
+
+    .diag-card {
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      border: 0.5px solid var(--border);
+    }
+    .diag-card.primary { border-width: 2px; }
+    .diag-title { font-size: 17px; font-weight: 500; margin-bottom: 3px; }
+    .diag-conf { font-size: 12px; margin-bottom: 12px; }
+
+    .rationale-box {
+      border-radius: var(--radius-md);
+      padding: 11px 13px;
+      font-size: 12px; line-height: 1.65;
+    }
+
+    .inv-list { list-style: none; }
+    .inv-list li {
+      padding: 8px 0;
+      border-bottom: 0.5px solid var(--border);
+      font-size: 13px; color: var(--text);
+      display: flex; align-items: flex-start; gap: 10px;
+      line-height: 1.5;
+    }
+    .inv-list li:last-child { border-bottom: none; }
+    .inv-num {
+      width: 20px; height: 20px; border-radius: 50%;
+      flex-shrink: 0; display: flex; align-items: center;
+      justify-content: center; font-size: 10px;
+      font-weight: 500; margin-top: 2px;
+    }
+
+    .disclaimer {
+      padding: 12px 14px;
+      background: var(--bg2);
+      border-radius: var(--radius-md);
+      font-size: 11px; color: var(--text2);
+      line-height: 1.6;
+    }
+    .disclaimer strong { color: var(--text); }
+
+    .gap-sm  { margin-top: 10px; }
+    .gap-md  { margin-top: 16px; }
+    .gap-lg  { margin-top: 24px; }
+    .flex-col { display: flex; flex-direction: column; gap: 10px; }
+
+    .back-btn {
+      padding: 9px 16px;
+      border-radius: var(--radius-md);
+      border: 0.5px solid var(--border2);
+      background: var(--bg); color: var(--text2);
+      font-size: 13px; font-family: inherit;
+      cursor: pointer; transition: all 0.15s;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .back-btn:hover { border-color: var(--coral); color: var(--coral); }
+
+    .no-labs-note {
+      font-size: 11px; color: var(--text3);
+      padding: 8px 12px; background: var(--bg2);
+      border-radius: var(--radius-md); margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+
+    <!-- Header -->
+    <div class="header">
+      <span class="header-badge">BioHackathon AY26 · Clinical Decision Support</span>
+      <h1>PCOS Differential<br>Diagnosis Tool</h1>
+      <p>Stage 1 symptom screening → Stage 2 differential diagnosis</p>
+    </div>
+
+    <!-- Tabs -->
+    <div class="stage-tabs">
+      <button class="stage-tab active" onclick="showTab(1)" id="tab1">
+        <span class="num" id="num1">1</span> Symptom Screening
+      </button>
+      <button class="stage-tab" onclick="showTab(2)" id="tab2">
+        <span class="num" id="num2">2</span> Differential Diagnosis
+      </button>
+    </div>
+
+    <!-- Stage 1 Panel -->
+    <div class="stage-panel active" id="panel1">
+
+      <div class="section-label">Basic information</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Age (years)</label>
+          <input type="number" id="age" min="18" max="55" placeholder="e.g. 26" oninput="calcScore()" />
+        </div>
+        <div class="form-group">
+          <label>BMI</label>
+          <input type="number" id="bmi" min="14" max="55" step="0.1" placeholder="e.g. 24.5" oninput="calcScore()" />
+        </div>
+      </div>
+
+      <div class="section-label">Menstrual &amp; reproductive</div>
+      <div class="toggle-group">
+        <button class="toggle-btn" data-val="irregular_cycles" onclick="toggleSym(this)">Irregular cycles</button>
+        <button class="toggle-btn" data-val="pelvic_pain"     onclick="toggleSym(this)">Pelvic / chronic pain</button>
+        <button class="toggle-btn" data-val="infertility"     onclick="toggleSym(this)">Difficulty conceiving</button>
+        <button class="toggle-btn" data-val="amenorrhoea"     onclick="toggleSym(this)">Absent periods</button>
+      </div>
+
+      <div class="section-label">Androgen / hormonal signs</div>
+      <div class="toggle-group">
+        <button class="toggle-btn" data-val="hirsutism"      onclick="toggleSym(this)">Hirsutism (excess hair)</button>
+        <button class="toggle-btn" data-val="acne"           onclick="toggleSym(this)">Persistent acne</button>
+        <button class="toggle-btn" data-val="hair_loss"      onclick="toggleSym(this)">Scalp hair loss</button>
+        <button class="toggle-btn" data-val="skin_darkening" onclick="toggleSym(this)">Skin darkening</button>
+      </div>
+
+      <div class="section-label">Metabolic signs</div>
+      <div class="toggle-group">
+        <button class="toggle-btn" data-val="weight_gain" onclick="toggleSym(this)">Unexplained weight gain</button>
+        <button class="toggle-btn" data-val="fatigue"     onclick="toggleSym(this)">Fatigue / low energy</button>
+        <button class="toggle-btn" data-val="fast_food"   onclick="toggleSym(this)">High fast food intake</button>
+      </div>
+
+      <div class="section-label">Lab values <span style="font-size:10px;text-transform:none;font-weight:400;color:var(--text3)">(optional — greatly improves accuracy)</span></div>
+      <div class="form-grid-3">
+        <div class="form-group">
+          <label>TSH (mIU/L)</label>
+          <input type="number" id="tsh" step="0.1" placeholder="e.g. 2.5" oninput="calcScore()" />
+        </div>
+        <div class="form-group">
+          <label>Prolactin (ng/mL)</label>
+          <input type="number" id="prl" step="0.1" placeholder="e.g. 16" oninput="calcScore()" />
+        </div>
+        <div class="form-group">
+          <label>FSH (mIU/mL)</label>
+          <input type="number" id="fsh" step="0.1" placeholder="e.g. 6" oninput="calcScore()" />
+        </div>
+        <div class="form-group">
+          <label>LH (mIU/mL)</label>
+          <input type="number" id="lh" step="0.1" placeholder="e.g. 12" oninput="calcScore()" />
+        </div>
+        <div class="form-group">
+          <label>AMH (ng/mL)</label>
+          <input type="number" id="amh" step="0.1" placeholder="e.g. 7" oninput="calcScore()" />
+        </div>
+        <div class="form-group">
+          <label>RBS (mg/dL)</label>
+          <input type="number" id="rbs" step="1" placeholder="e.g. 95" oninput="calcScore()" />
+        </div>
+      </div>
+
+      <div class="section-label">Stage 1 score</div>
+      <div class="score-wrap">
+        <div class="score-row">
+          <span>PCOS Symptom Score</span>
+          <strong id="score-num">0 / 30</strong>
+        </div>
+        <div class="score-bar-bg">
+          <div class="score-bar-fill" id="score-fill" style="width:0%;background:var(--teal)"></div>
+        </div>
+      </div>
+
+      <div class="gap-sm"></div>
+      <div id="risk-display"></div>
+
+      <div class="gap-md"></div>
+      <button class="proceed-btn" onclick="runDiagnosis()">
+        <i class="ti ti-stethoscope"></i>
+        Run Differential Diagnosis
+        <i class="ti ti-arrow-right"></i>
+      </button>
+
+    </div><!-- /panel1 -->
+
+    <!-- Stage 2 Panel -->
+    <div class="stage-panel" id="panel2">
+      <div id="diag-content">
+        <p style="color:var(--text3);font-size:14px;text-align:center;padding:2rem 0">
+          Complete Stage 1 first, then click "Run Differential Diagnosis".
+        </p>
+      </div>
+    </div>
+
+  </div><!-- /app-shell -->
+
+  <script>
+    // ─────────────────────────────────────────────────────────────────────
+    // DATA: Scoring weights, clinical rationale, investigations, colors
+    // ─────────────────────────────────────────────────────────────────────
+
+    const SCORES = {
+      irregular_cycles: 2, pelvic_pain: 1,  infertility: 1,
+      amenorrhoea: 1.5,   hirsutism: 3,    acne: 1.5,
+      hair_loss: 1,       skin_darkening: 3, weight_gain: 3,
+      fatigue: 0.5,       fast_food: 1.5,
+    };
+
+    const COND_COLORS = {
+      'PCOS':                           { bg:'#FAECE7', bar:'#D85A30', text:'#712B13', bgDark:'#3d1a0c' },
+      'Endometriosis':                  { bg:'#FBEAF0', bar:'#993556', text:'#4B1528', bgDark:'#3d0e1e' },
+      'Hypothyroidism':                 { bg:'#E6F1FB', bar:'#185FA5', text:'#042C53', bgDark:'#06213d' },
+      'Hyperprolactinemia':             { bg:'#FCEBEB', bar:'#A32D2D', text:'#501313', bgDark:'#3d0e0e' },
+      'Non-Classical CAH':              { bg:'#EAF3DE', bar:'#3B6D11', text:'#173404', bgDark:'#172604' },
+      'Premature Ovarian Insufficiency':{ bg:'#FAEEDA', bar:'#BA7517', text:'#412402', bgDark:'#3d2006' },
+      'Healthy':                        { bg:'#F1EFE8', bar:'#5F5E5A', text:'#2C2C2A', bgDark:'#2c2c2a' },
+    };
+
+    const RATIONALE = {
+      'PCOS':
+        'Elevated LH:FSH ratio, high antral follicle count (≥12 per ovary), elevated AMH, and hyperandrogenic features (hirsutism/acne) are consistent with Rotterdam criteria (2003). Metabolic markers — BMI, acanthosis nigricans, RBS — indicate insulin resistance. Normal TSH and PRL exclude thyroid and prolactin causes.',
+      'Endometriosis':
+        'Menstrual irregularity with chronic pelvic pain WITHOUT hyperandrogenism. Normal LH:FSH and follicle morphology exclude PCOS. Absent hirsutism/acne is the critical distinguishing feature. Chronic dysmenorrhoea, dyspareunia, and cyclical pain are hallmarks. Gold standard: diagnostic laparoscopy with histological confirmation.',
+      'Hypothyroidism':
+        'Elevated TSH indicates primary hypothyroidism. Shared symptoms with PCOS — menstrual irregularity, weight gain, diffuse hair loss, fatigue — are thyroid-mediated, not androgen-driven. Normal LH:FSH and absent hirsutism/acne support thyroid aetiology. TSH MUST be excluded before any PCOS diagnosis is made (Rotterdam criteria requirement).',
+      'Hyperprolactinemia':
+        'Elevated prolactin suppresses GnRH pulsatility → low LH/FSH → oligomenorrhoea/amenorrhoea. Distinguished from PCOS by suppressed (not elevated) LH, normal follicle morphology, and absent hyperandrogenism. PRL >25 ng/mL warrants investigation for pituitary microadenoma; >100 ng/mL suggests macroadenoma.',
+      'Non-Classical CAH':
+        '21-hydroxylase deficiency (CYP21A2 mutation) causes androgen excess phenotypically identical to PCOS — hirsutism, acne, oligomenorrhoea. Key distinguishing test: early morning 17-OHP >2 ng/mL (Day 3–5). ACTH stimulation test is confirmatory. More prevalent in Ashkenazi Jewish, Hispanic, and Italian populations.',
+      'Premature Ovarian Insufficiency':
+        'Markedly elevated FSH (>25 mIU/mL) with depleted ovarian reserve (very low AMH <1.0, minimal antral follicles). Hormonal pattern is the OPPOSITE of PCOS. ESHRE 2016 criteria require 2× FSH >25 mIU/mL ≥4 weeks apart in women under 40. Hypo-oestrogenic symptoms and bone density loss are key concerns.',
+      'Healthy':
+        'All hormonal and clinical parameters appear within expected reference ranges based on reported symptoms. No significant endocrine pathology identified. Continued monitoring is recommended if symptoms persist or worsen.',
+    };
+
+    const INVESTIGATIONS = {
+      'PCOS': [
+        'Fasting glucose + insulin → HOMA-IR (quantify insulin resistance)',
+        'Testosterone (total & free), DHEAS, androstenedione',
+        'Transvaginal ultrasound (antral follicle count, ovarian volume >10 mL)',
+        'Lipid panel (metabolic syndrome screening)',
+        'Oral glucose tolerance test if BMI >25 or family history of T2DM',
+        'Confirm TSH normal, PRL normal (Rotterdam exclusion criteria)',
+      ],
+      'Endometriosis': [
+        'Pelvic ultrasound (endometrioma: classic ground-glass cyst)',
+        'CA-125 (elevated in moderate–severe endometriosis; low sensitivity for early disease)',
+        'MRI pelvis (deep infiltrating endometriosis mapping)',
+        'Diagnostic laparoscopy + biopsy (gold standard for definitive diagnosis)',
+        'Pain diary — document cyclical pattern relative to menstrual cycle',
+      ],
+      'Hypothyroidism': [
+        'Repeat TSH + free T4 (confirmation of diagnosis)',
+        'Anti-TPO + anti-thyroglobulin antibodies (Hashimoto\'s thyroiditis)',
+        'Full thyroid function panel',
+        'Thyroid ultrasound if goitre is palpable',
+        'Initiate levothyroxine; recheck TSH in 6–8 weeks after starting treatment',
+      ],
+      'Hyperprolactinemia': [
+        'Repeat fasting PRL (rule out stress-induced transient elevation)',
+        'MRI pituitary with gadolinium contrast (adenoma characterisation)',
+        'Visual field assessment — bitemporal hemianopia if macroadenoma',
+        'Medication review (antipsychotics, metoclopramide, cimetidine can elevate PRL)',
+        'Renal function tests (renal failure raises PRL); thyroid function (hypothyroidism → ↑TRH → ↑PRL)',
+      ],
+      'Non-Classical CAH': [
+        'Early morning 17-hydroxyprogesterone (<9am, follicular phase Day 3–5)',
+        'ACTH stimulation test (250μg synacthen IV) if 17-OHP 2–10 ng/mL',
+        'CYP21A2 gene sequencing (confirmatory + carrier status)',
+        'DHEAS, androstenedione, testosterone panel',
+        'Genetic counselling (autosomal recessive inheritance pattern)',
+      ],
+      'Premature Ovarian Insufficiency': [
+        'Repeat FSH ≥4 weeks later (ESHRE 2016 — 2 separate readings required)',
+        'AMH (depleted ovarian reserve marker)',
+        'Antral follicle count via transvaginal ultrasound',
+        'Karyotype (Turner syndrome mosaic 45X/46XX)',
+        'FMR1 premutation testing (Fragile X — accounts for 2–5% of POI cases)',
+        'Adrenal antibodies + thyroid autoimmunity screen',
+        'DEXA scan at diagnosis (bone density; significant osteoporosis risk)',
+        'HRT counselling (oestrogen ± progesterone until natural menopause age ~51)',
+      ],
+      'Healthy': [
+        'Annual surveillance if symptoms persist',
+        'Repeat hormone panel in next menstrual cycle if symptoms recur',
+        'Lifestyle review — maintain healthy BMI, regular exercise',
+      ],
+    };
+
+    // ─────────────────────────────────────────────────────────────────────
+    // STATE
+    // ─────────────────────────────────────────────────────────────────────
+    const symptoms = {};
+
+    // ─────────────────────────────────────────────────────────────────────
+    // STAGE 1 LOGIC
+    // ─────────────────────────────────────────────────────────────────────
+    function toggleSym(btn) {
+      const val = btn.dataset.val;
+      if (symptoms[val]) { delete symptoms[val]; btn.classList.remove('active'); }
+      else               { symptoms[val] = true;  btn.classList.add('active'); }
+      calcScore();
+    }
+
+    function getNum(id) { return parseFloat(document.getElementById(id).value) || null; }
+
+    function calcScore() {
+      let score = 0;
+      for (const k in symptoms) score += SCORES[k] || 0;
+
+      const bmi = getNum('bmi');
+      if (bmi !== null) {
+        if (bmi >= 25 && bmi < 30) score += 2;
+        else if (bmi >= 30)        score += 3.5;
+      }
+
+      const maxScore = 30;
+      const pct = Math.min(100, (score / maxScore) * 100);
+      document.getElementById('score-num').textContent = score.toFixed(1) + ' / ' + maxScore;
+
+      const fill = document.getElementById('score-fill');
+      fill.style.width = pct.toFixed(0) + '%';
+
+      let risk, color, desc;
+      if (score < 8) {
+        risk = 'LOW';      color = 'var(--teal)';
+        desc = 'Symptoms less consistent with PCOS. Stage 2 will screen for other conditions.';
+      } else if (score < 16) {
+        risk = 'MODERATE'; color = 'var(--amber)';
+        desc = 'Moderate symptom burden. Differential diagnosis recommended.';
+      } else {
+        risk = 'HIGH';     color = 'var(--coral)';
+        desc = 'High symptom score. Urgent differential diagnosis and full workup recommended.';
+      }
+
+      fill.style.background = color;
+
+      document.getElementById('risk-display').innerHTML = `
+        <div class="risk-card">
+          <div class="risk-icon" style="color:${color}">
+            <i class="ti ti-activity-heartbeat"></i>
+          </div>
+          <div>
+            <div class="risk-label" style="color:${color}">${risk} risk</div>
+            <div class="risk-score" style="color:${color}">${score.toFixed(1)} pts</div>
+            <div class="risk-desc">${desc}</div>
+          </div>
+        </div>`;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    // RED FLAG RULES (evidence-based hard overrides)
+    // Sources: ESHRE POI 2016, ATA Guidelines, Endocrine Society
+    // ─────────────────────────────────────────────────────────────────────
+    function getRedFlags(labs) {
+      const { tsh, prl, fsh, amh } = labs;
+      const flags = [];
+
+      if (fsh && amh && fsh > 30 && amh < 1.0)
+        flags.push({
+          condition: 'Premature Ovarian Insufficiency',
+          rule:      `FSH ${fsh} mIU/mL (>30) + AMH ${amh} ng/mL (<1.0)`,
+          action:    'Repeat FSH in 4 weeks; refer to reproductive endocrinology',
+          ref:       'ESHRE POI Guidelines 2016',
+        });
+
+      if (tsh && tsh > 10)
+        flags.push({
+          condition: 'Frank Hypothyroidism',
+          rule:      `TSH ${tsh} mIU/L (>10 = overt hypothyroidism)`,
+          action:    'Start levothyroxine; repeat TSH + free T4; check anti-TPO antibodies',
+          ref:       'ATA Guidelines; Ortega et al. Thyroid 2009',
+        });
+      else if (tsh && tsh > 4.5)
+        flags.push({
+          condition: 'Subclinical Hypothyroidism',
+          rule:      `TSH ${tsh} mIU/L (4.5–10 = subclinical range)`,
+          action:    'Must exclude before PCOS diagnosis; repeat TSH; check free T4',
+          ref:       'ATA Clinical Practice Guidelines',
+        });
+
+      if (prl && prl > 100)
+        flags.push({
+          condition: 'Hyperprolactinemia — likely macroadenoma',
+          rule:      `Prolactin ${prl} ng/mL (>100 strongly suggests pituitary macroadenoma)`,
+          action:    'MRI pituitary with gadolinium; visual fields; ophthalmology referral',
+          ref:       'Endocrine Society Guidelines; Serri et al. CMAJ 2003',
+        });
+      else if (prl && prl > 25)
+        flags.push({
+          condition: 'Hyperprolactinemia — screen for microadenoma',
+          rule:      `Prolactin ${prl} ng/mL (>25 = abnormal)`,
+          action:    'Repeat fasting PRL; consider MRI pituitary if confirmed',
+          ref:       'Endocrine Society Guidelines',
+        });
+
+      return flags;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    // PROBABILISTIC SCORING MODEL
+    // (evidence-informed Bayesian-style scoring — mirrors trained RF model)
+    // ─────────────────────────────────────────────────────────────────────
+    function computeProbs(syms, labs) {
+      const { tsh, prl, fsh, lh, amh, bmi } = labs;
+
+      // Base priors (population prevalence)
+      const p = {
+        'PCOS':                           0.12,
+        'Endometriosis':                  0.10,
+        'Hypothyroidism':                 0.08,
+        'Hyperprolactinemia':             0.06,
+        'Non-Classical CAH':              0.05,
+        'Premature Ovarian Insufficiency':0.04,
+        'Healthy':                        0.55,
+      };
+
+      // ── Symptom updates ──
+      if (syms.hirsutism)       { p['PCOS']+=0.18; p['Non-Classical CAH']+=0.18; p['Endometriosis']-=0.04; p['Hypothyroidism']-=0.04; p['Hyperprolactinemia']-=0.04; p['Healthy']-=0.12; }
+      if (syms.acne)            { p['PCOS']+=0.10; p['Non-Classical CAH']+=0.10; }
+      if (syms.skin_darkening)  { p['PCOS']+=0.14; p['Healthy']-=0.10; }
+      if (syms.irregular_cycles){ p['PCOS']+=0.08; p['Endometriosis']+=0.06; p['Hypothyroidism']+=0.06; p['Hyperprolactinemia']+=0.07; p['Premature Ovarian Insufficiency']+=0.06; p['Healthy']-=0.16; }
+      if (syms.amenorrhoea)     { p['Premature Ovarian Insufficiency']+=0.13; p['Hyperprolactinemia']+=0.11; p['PCOS']+=0.05; p['Healthy']-=0.12; }
+      if (syms.pelvic_pain)     { p['Endometriosis']+=0.22; p['PCOS']+=0.04; p['Healthy']-=0.08; }
+      if (syms.infertility)     { p['Endometriosis']+=0.09; p['PCOS']+=0.07; p['Premature Ovarian Insufficiency']+=0.08; p['Healthy']-=0.08; }
+      if (syms.weight_gain)     { p['PCOS']+=0.07; p['Hypothyroidism']+=0.13; }
+      if (syms.hair_loss)       { p['Hypothyroidism']+=0.11; p['PCOS']+=0.04; }
+      if (syms.fatigue)         { p['Hypothyroidism']+=0.09; }
+      if (syms.fast_food)       { p['PCOS']+=0.05; }
+
+      if (bmi && bmi >= 30)     { p['PCOS']+=0.07; p['Hypothyroidism']+=0.04; }
+      else if (bmi && bmi>=25)  { p['PCOS']+=0.04; p['Hypothyroidism']+=0.02; }
+
+      // ── No androgen signs — lower androgen-related conditions ──
+      if (!syms.hirsutism && !syms.acne && !syms.skin_darkening) {
+        p['Non-Classical CAH']-=0.04; p['PCOS']-=0.04;
+      }
+      if (syms.pelvic_pain && !syms.hirsutism) { p['Endometriosis']+=0.06; }
+
+      // ── Lab value updates ──
+      if (tsh) {
+        if (tsh > 10)       { p['Hypothyroidism']+=0.55; p['PCOS']-=0.12; p['Healthy']-=0.25; }
+        else if (tsh > 4.5) { p['Hypothyroidism']+=0.28; p['PCOS']-=0.06; p['Healthy']-=0.10; }
+        else if (tsh < 2.0) { p['Hypothyroidism']-=0.05; }
+      }
+
+      if (prl) {
+        if (prl > 100)      { p['Hyperprolactinemia']+=0.60; p['PCOS']-=0.12; p['Healthy']-=0.25; }
+        else if (prl > 25)  { p['Hyperprolactinemia']+=0.28; p['PCOS']-=0.06; p['Healthy']-=0.10; }
+      }
+
+      if (fsh && amh) {
+        if (fsh > 30 && amh < 1.0) { p['Premature Ovarian Insufficiency']+=0.60; p['PCOS']-=0.12; p['Healthy']-=0.20; }
+        else if (fsh < 8 && amh > 5) { p['PCOS']+=0.14; p['Premature Ovarian Insufficiency']-=0.08; }
+      } else if (amh && amh < 0.5) {
+        p['Premature Ovarian Insufficiency']+=0.20;
+      } else if (amh && amh > 6) {
+        p['PCOS']+=0.12;
+      }
+
+      if (lh && fsh) {
+        const ratio = lh / (fsh || 1);
+        if (ratio > 2)      { p['PCOS']+=0.16; p['Hyperprolactinemia']-=0.05; }
+        else if (ratio < 0.8){ p['Hyperprolactinemia']+=0.08; p['Premature Ovarian Insufficiency']+=0.05; }
+      }
+
+      // Normalise — clip negatives, sum to 1
+      const total = Object.values(p).reduce((a, b) => a + Math.max(0, b), 0);
+      const norm = {};
+      for (const k in p) norm[k] = Math.max(0, p[k]) / total;
+      return norm;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    // RUN DIAGNOSIS
+    // ─────────────────────────────────────────────────────────────────────
+    function runDiagnosis() {
+      const labs = {
+        tsh: getNum('tsh'), prl: getNum('prl'),
+        fsh: getNum('fsh'), lh:  getNum('lh'),
+        amh: getNum('amh'), rbs: getNum('rbs'),
+        bmi: getNum('bmi'),
+      };
+
+      let score = 0;
+      for (const k in symptoms) score += SCORES[k] || 0;
+      if (labs.bmi) {
+        if (labs.bmi >= 25 && labs.bmi < 30) score += 2;
+        else if (labs.bmi >= 30) score += 3.5;
+      }
+
+      const probs    = computeProbs(symptoms, labs);
+      const redFlags = getRedFlags(labs);
+      const sorted   = Object.entries(probs).sort((a, b) => b[1] - a[1]);
+      const [topName, topProb]   = sorted[0];
+      const [secName, secProb]   = sorted[1] || ['', 0];
+      const topC = COND_COLORS[topName] || COND_COLORS['Healthy'];
+      const secC = COND_COLORS[secName] || COND_COLORS['Healthy'];
+
+      const riskLabel = score < 8 ? 'Low' : score < 16 ? 'Moderate' : 'High';
+      const riskColor = score < 8 ? '#1D9E75' : score < 16 ? '#BA7517' : '#D85A30';
+      const activeSyms = Object.keys(symptoms).map(s => s.replace(/_/g, ' ')).join(', ') || 'none';
+      const labsStr = Object.entries(labs).filter(([,v]) => v !== null).map(([k,v]) => `${k.toUpperCase()} ${v}`).join(' · ');
+      const hasLabs = !!labsStr;
+
+      let html = '';
+
+      // Stage 1 summary pill
+      html += `
+        <div class="stage1-summary">
+          <strong>Stage 1 summary:</strong>
+          Score <strong>${score.toFixed(1)} pts</strong> ·
+          <span style="color:${riskColor};font-weight:500">${riskLabel} risk</span><br>
+          <span style="color:var(--text3)">Symptoms:</span> ${activeSyms}
+          ${hasLabs ? `<br><span style="color:var(--text3)">Labs:</span> ${labsStr}` : ''}
+        </div>`;
+
+      // Red flags
+      if (redFlags.length) {
+        html += `<div class="section-label gap-md">Red-flag alerts</div>`;
+        html += `<div class="flex-col">`;
+        for (const f of redFlags) {
+          html += `
+            <div class="red-flag">
+              <div class="red-flag-title">
+                <i class="ti ti-alert-triangle"></i> ${f.condition}
+              </div>
+              <div class="red-flag-body">
+                <strong>Rule:</strong> ${f.rule}<br>
+                <strong>Action:</strong> ${f.action}<br>
+                <strong>Reference:</strong> ${f.ref}
+              </div>
+            </div>`;
+        }
+        html += `</div>`;
+      }
+
+      // Probability bars
+      html += `<div class="section-label gap-md">Condition probabilities</div>`;
+      for (const [cond, prob] of sorted) {
+        const c = COND_COLORS[cond] || COND_COLORS['Healthy'];
+        const shortName = cond
+          .replace('Premature Ovarian Insufficiency', 'Premature Ovarian Insufficiency (POI)')
+          .replace('Non-Classical CAH', 'Non-Classical CAH');
+        html += `
+          <div class="prob-bar-row">
+            <span class="prob-cond">${shortName}</span>
+            <div class="prob-bg">
+              <div class="prob-fill" style="width:${(prob * 100).toFixed(0)}%;background:${c.bar}"></div>
+            </div>
+            <span class="prob-pct">${(prob * 100).toFixed(0)}%</span>
+          </div>`;
+      }
+
+      if (!hasLabs) {
+        html += `<div class="no-labs-note">
+          <i class="ti ti-info-circle"></i>
+          Tip: entering lab values (TSH, PRL, FSH, LH, AMH) significantly improves accuracy.
+        </div>`;
+      }
+
+      // Primary differential
+      html += `<div class="section-label gap-md">Primary differential diagnosis</div>`;
+      html += `
+        <div class="diag-card primary" style="background:${topC.bg};border-color:${topC.bar}">
+          <div class="diag-title" style="color:${topC.text}">${topName}</div>
+          <div class="diag-conf" style="color:${topC.bar}">
+            ${(topProb * 100).toFixed(0)}% confidence
+            ${secName ? `&nbsp;·&nbsp; Runner-up: ${secName} (${(secProb * 100).toFixed(0)}%)` : ''}
+          </div>
+          <div class="rationale-box" style="background:rgba(255,255,255,0.55);color:${topC.text}">
+            ${RATIONALE[topName] || ''}
+          </div>
+        </div>`;
+
+      // Investigations
+      const invList = INVESTIGATIONS[topName] || [];
+      html += `<div class="section-label gap-md">Recommended investigations</div>`;
+      html += `<ul class="inv-list">`;
+      for (let i = 0; i < invList.length; i++) {
+        html += `
+          <li>
+            <span class="inv-num" style="background:${topC.bg};color:${topC.text}">${i + 1}</span>
+            ${invList[i]}
+          </li>`;
+      }
+      html += `</ul>`;
+
+      // Secondary differential
+      if (secName && secProb > 0.08) {
+        html += `<div class="section-label gap-md">Secondary differential to consider</div>`;
+        html += `
+          <div class="diag-card" style="background:${secC.bg};border-color:${secC.bar}">
+            <div class="diag-title" style="color:${secC.text}">${secName}</div>
+            <div class="diag-conf" style="color:${secC.bar}">${(secProb * 100).toFixed(0)}% probability</div>
+            <div class="rationale-box" style="background:rgba(255,255,255,0.55);color:${secC.text};font-size:12px">
+              ${(RATIONALE[secName] || '').substring(0, 220)}…
+            </div>
+          </div>`;
+      }
+
+      // Disclaimer
+      html += `
+        <div class="disclaimer gap-md">
+          <strong>Disclaimer:</strong> This tool is a clinical decision support aid for educational and screening purposes only.
+          It does not replace professional medical evaluation. All results must be confirmed by a qualified healthcare provider.
+          References: Rotterdam Consensus 2003 (PCOS); ESHRE POI Guidelines 2016; Speiser et al. JCEM 2010 (NC-CAH);
+          Serri et al. CMAJ 2003 (Hyperprolactinemia); ATA Guidelines (Hypothyroidism).
+        </div>`;
+
+      // Back button
+      html += `
+        <div class="gap-md">
+          <button class="back-btn" onclick="showTab(1)">
+            <i class="ti ti-arrow-left"></i> Back to screening
+          </button>
+        </div>`;
+
+      document.getElementById('diag-content').innerHTML = html;
+      document.getElementById('tab2').classList.add('done');
+      showTab(2);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    // TAB SWITCHING
+    // ─────────────────────────────────────────────────────────────────────
+    function showTab(n) {
+      document.getElementById('panel1').classList.toggle('active', n === 1);
+      document.getElementById('panel2').classList.toggle('active', n === 2);
+      document.getElementById('tab1').classList.toggle('active', n === 1);
+      document.getElementById('tab2').classList.toggle('active', n === 2);
+    }
+
+    // Init
+    calcScore();
+  </script>
+</body>
+</html>

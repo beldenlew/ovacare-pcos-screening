@@ -1,0 +1,51 @@
+{
+  "source": "analysis/pcos_analysis.ipynb",
+  "stage1Model": "RandomForest n_estimators=200, train/test split as notebook",
+  "atypicalDefinition": "PCOS=1 and Stage1_probability < 0.4",
+  "atypicalCount": 7,
+  "k": 2,
+  "clusters": {
+    "0": {
+      "id": 0,
+      "name": "Subclinical Androgenic",
+      "prevalence": "5 of 7 atypical PCOS patients (71.4%)",
+      "pattern": "Some androgenic/metabolic signs (skin darkening, acne) but Stage 1 model still assigns low PCOS probability.",
+      "whyMissed": "Symptoms are present but not severe enough for the RF model to reach moderate/high risk \u2014 classic 'missed' atypical PCOS in cluster 0 (71% of cohort).",
+      "primaryRec": "Androgen panel + metabolic screen (glucose/insulin if available)",
+      "doNotOrder": "Do not stop at symptom score alone \u2014 confirm biochemically",
+      "rotterdam": "Possible clinical HA signals | OA unclear | PCO needs imaging",
+      "followUp": "Confirm biochemical hyperandrogenism; acanthosis reflects insulin resistance (not Rotterdam HA alone).",
+      "centroid": {
+        "bmi": 24.114661631709755,
+        "hirsutism": 0.0,
+        "acanthosis": 0.4,
+        "acne": 0.6,
+        "hairLoss": 0.2,
+        "fastFood": 0.4,
+        "irregularCycle": 0.0,
+        "exercise": 0.8
+      }
+    },
+    "1": {
+      "id": 1,
+      "name": "Cycle-Dominant",
+      "prevalence": "2 of 7 atypical PCOS patients (28.6%)",
+      "pattern": "Irregular cycles (Cycle R/I elevated) with fewer other androgenic features; BMI often lower in this cluster.",
+      "whyMissed": "Ovulatory dysfunction pattern without strong androgenic score contribution \u2014 Stage 1 model under-estimates PCOS (cluster 1, 29% of atypical cohort).",
+      "primaryRec": "Cycle diary + LH/FSH, AMH; pelvic ultrasound (Day 2\u20135)",
+      "doNotOrder": "Do not rely on symptom total score without cycle labs/imaging",
+      "rotterdam": "OA likely | HA often absent on history | PCO requires ultrasound",
+      "followUp": "Timed ultrasound is critical if prior scan was not done Day 2\u20135.",
+      "centroid": {
+        "bmi": 21.784456262964937,
+        "hirsutism": 0.0,
+        "acanthosis": 0.0,
+        "acne": 0.5,
+        "hairLoss": 0.0,
+        "fastFood": 0.0,
+        "irregularCycle": 1.0,
+        "exercise": 0.0
+      }
+    }
+  }
+}
