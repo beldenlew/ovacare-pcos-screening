@@ -457,7 +457,7 @@
           <input type="number" id="amh" step="0.1" placeholder="e.g. 7" oninput="calcScore()" />
         </div>
         <div class="form-group">
-          <label>RBS (mg/dL)</label>
+          <label>RBS (mg/dL, not scored)</label>
           <input type="number" id="rbs" step="1" placeholder="e.g. 95" oninput="calcScore()" />
         </div>
       </div>
@@ -871,7 +871,7 @@
             ${secName ? `&nbsp;·&nbsp; Runner-up: ${secName} (${(secProb * 100).toFixed(0)}%)` : ''}
           </div>
           <div class="rationale-box" style="background:rgba(255,255,255,0.55);color:${topC.text}">
-            ${RATIONALE[topName] || ''}
+            <strong>Typical pattern, not this patient's results:</strong> ${RATIONALE[topName] || ''}
           </div>
         </div>`;
 
@@ -896,7 +896,7 @@
             <div class="diag-title" style="color:${secC.text}">${secName}</div>
             <div class="diag-conf" style="color:${secC.bar}">${(secProb * 100).toFixed(0)}% probability</div>
             <div class="rationale-box" style="background:rgba(255,255,255,0.55);color:${secC.text};font-size:12px">
-              ${(RATIONALE[secName] || '').substring(0, 220)}…
+              <strong>Typical pattern, not this patient's results:</strong> ${RATIONALE[secName] || ''}
             </div>
           </div>`;
       }
