@@ -87,3 +87,7 @@ Keep the pinned scikit-learn version. A newer one trains slightly different mode
 - The notebook now runs from top to bottom.
 - Answers such as "No acne" are no longer read as a yes when suggesting extra blood tests.
 - The accuracy shown in the app now matches the notebook.
+- A BMI typed as a plain number, like "25", now counts toward the score.
+- Scores ending in .5 fall in the same risk levels as in the analysis.
+- The app asks the nine questions itself, so none is skipped.
+- The report shows the PCOS rate measured at that risk level, in place of a percentage worked out from the points.
