@@ -270,8 +270,8 @@ export function generateDifferentialBloodTestBlock(userAnswers) {
     : null;
 
   let block = `\n\n---\n🧪 **ADDITIONAL BLOOD TESTS — DIFFERENTIAL OVERLAP DETECTED**\n\n`;
-  block += `Based on the patient's symptom profile, there is a **${pct}% correlation** with **${info.label}** alongside PCOS.\n`;
-  block += `*${info.rationale}*\n\n`;
+  block += `Based on the patient's symptom profile, there is a **${pct}% overlap** with **${info.label}** alongside PCOS.\n`;
+  block += `*Typical pattern, not this patient's results: ${info.rationale}*\n\n`;
   block += `**Recommended tests to rule out ${info.label}:**\n`;
   info.tests.forEach((t, i) => {
     block += `${i + 1}. ${t}\n`;
