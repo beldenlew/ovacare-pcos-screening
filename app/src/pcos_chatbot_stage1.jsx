@@ -579,12 +579,6 @@ const QUESTIONS = [
 
 const askQuestion = (n) => `**Q${n}: ${QUESTIONS[n - 1]}**`;
 
-// Keeps the model's short acknowledgement and drops any question it adds.
-function shortLine(text, fallback) {
-  const line = (text || "").trim().split("\n")[0];
-  return line && line.length <= 160 && !line.includes("?") ? line : fallback;
-}
-
 // These replies only put the cursor in the text box.
 const TYPE_IT_REPLIES = ["I know my BMI", "I'll type my answer"];
 
@@ -618,6 +612,7 @@ export default function PCOSChatbot() {
   // Stores raw patient answers in order (Q1 → index 0, Q2 → index 1, …)
   // Used directly for scoring — avoids reconstructing from filtered history.
   const patientAnswersRef = useRef([]);
+  const lastAnswerTimeRef = useRef(0);
 
   useEffect(() => {
     const styleEl = document.createElement("style");
@@ -630,43 +625,28 @@ export default function PCOSChatbot() {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isLoading]);
 
-  const startConversation = async () => {
+  // The greeting and the questions never change, so they don't need the model.
+  const startConversation = () => {
     setStarted(true);
-    setIsLoading(true);
     patientAnswersRef.current = []; // reset answers for new session
 
-    try {
-      const initPrompt = PCOS_CONTEXT + "\n\nIntroduce yourself to the doctor in one short sentence. Don't ask a question.";
-
-      const data = await callGemini({
-        contents: [{ role: "user", parts: [{ text: initPrompt }] }],
-        generationConfig: { maxOutputTokens: 200 }
-      });
-
-      
-      const greeting = shortLine(
-        data.candidates?.[0]?.content?.parts?.[0]?.text,
-        "Hello, Doctor. I'm OvaCare AI. Let's start the assessment."
-      );
-      const aiText = `${greeting}\n\n${askQuestion(1)}`;
-
-      setMessages([{ role: "ai", text: aiText, id: Date.now() }]);
-      setConversationHistory([
-        { role: "user", text: initPrompt },
-        { role: "model", text: aiText }
-      ]);
-      setQuestionIndex(1);
-    } catch (e) {
-      setMessages([{ role: "ai", text: `Hello, Doctor. I'm OvaCare AI. I'll ask nine short questions about the patient.\n\n${askQuestion(1)}`, id: Date.now() }]);
-      setQuestionIndex(1);
-    } finally {
-      setIsLoading(false);
-    }
+    // Say so now if the report can't be written, not after nine answers.
+    const keyWarning = hasApiKey ? "" : " No API key is set, so I can't write the report at the end.";
+    const aiText = `Hello, Doctor. I'm OvaCare AI. I'll ask nine short questions about the patient.${keyWarning}\n\n${askQuestion(1)}`;
+    setMessages([{ role: "ai", text: aiText, id: Date.now() }]);
+    setConversationHistory([
+      { role: "user", text: "Start the assessment." },
+      { role: "model", text: aiText }
+    ]);
+    setQuestionIndex(1);
   };
 
   const sendMessage = async (text) => {
     const userText = (text || inputText).trim();
     if (!userText || isLoading) return;
+    // The next question appears at once, so a double-click would answer that one too.
+    if (Date.now() - lastAnswerTimeRef.current < 400) return;
+    lastAnswerTimeRef.current = Date.now();
 
     setInputText("");
     const userMsg = { role: "user", text: userText, id: Date.now() };
@@ -681,6 +661,17 @@ export default function PCOSChatbot() {
     // Record this raw answer against its question index (1-based)
     if (questionIndex >= 1 && questionIndex <= 9) {
       patientAnswersRef.current[questionIndex - 1] = userText;
+    }
+
+    // Questions 1 to 8: the app already knows what to ask next, so ask it now.
+    // Only the report after question 9 waits for the model.
+    if (questionIndex < 9) {
+      const aiText = `Noted.\n\n${askQuestion(questionIndex + 1)}`;
+      setMessages(prev => [...prev, { role: "ai", text: aiText, id: Date.now() }]);
+      setConversationHistory([...newHistory, { role: "model", text: aiText }]);
+      setQuestionIndex(questionIndex + 1);
+      setIsLoading(false);
+      return;
     }
 
     try {
@@ -735,9 +726,7 @@ Validated score: ${computedAssessment.score} pts → ${computedAssessment.risk.l
 
       const standardRecommendation = getRecommendation();
 
-      const systemGuide = questionIndex < 9
-        ? `Doctor provided: "${userText}". This answers Q${questionIndex}. Acknowledge it in one short sentence, with no advice. Don't ask a question: the app asks the next one.`
-        : `Generate detailed clinical report. Use these PRE-COMPUTED values (do not change scores):
+      const systemGuide = `Generate detailed clinical report. Use these PRE-COMPUTED values (do not change scores):
 ${atypicalPromptSection}
 Validated symptom score: ${computedAssessment?.score ?? "?"} points → ${computedAssessment?.risk?.level ?? "?"} risk (${computedAssessment?.risk?.pcosRate ?? "?"} PCOS rate in dataset)
 
@@ -792,14 +781,11 @@ Max 220 words. ALWAYS mention Differential Diagnosis tab for MEDIUM+ risk.`;
 
       const data = await callGemini({
         contents: fullContents,
-        generationConfig: { maxOutputTokens: questionIndex < 9 ? 200 : 1000 }
+        generationConfig: { maxOutputTokens: 1000 }
       });
 
       
       let aiText = data.candidates?.[0]?.content?.parts?.[0]?.text || "Thank you. Please continue.";
-      if (questionIndex < 9) {
-        aiText = `${shortLine(aiText, "Noted.")}\n\n${askQuestion(nextQIdx)}`;
-      }
 
       if (questionIndex >= 9 && atypicalBlock && !aiText.includes("ATYPICAL PCOS PROFILE")) {
         aiText = aiText + "\n\n" + atypicalBlock;
@@ -943,8 +929,10 @@ Max 220 words. ALWAYS mention Differential Diagnosis tab for MEDIUM+ risk.`;
           </div>
         )}
 
-        {messages.map((msg) => (
-          <div key={msg.id} className={`message ${msg.role === "ai" ? "ai" : "user"}`}>
+        {/* Messages are only ever added at the end, so the position is a safe key. An
+            answer and its instant reply can share the same Date.now(). */}
+        {messages.map((msg, index) => (
+          <div key={index} className={`message ${msg.role === "ai" ? "ai" : "user"}`}>
             <div className="message-avatar">
               {msg.role === "ai" ? "🌸" : "👤"}
             </div>

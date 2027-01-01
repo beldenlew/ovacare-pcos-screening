@@ -12,7 +12,7 @@ Built by team **hall8bros** for BioHackathon 2026 at Nanyang Technological Unive
 - **Atypical check:** flags low-scoring patients whose pattern looks like PCOS cases that a symptom model tends to miss.
 - **Differential diagnosis tool:** compares the symptoms and optional lab values against PCOS and five conditions that can look like it: endometriosis, hypothyroidism, hyperprolactinemia, non-classical CAH and premature ovarian insufficiency.
 
-The score and the risk level are calculated in code. The language model only runs the conversation and words the report.
+The questions, the score and the risk level are all in code. The language model only writes the final report.
 
 ## Results
 
@@ -32,6 +32,29 @@ The chatbot uses a simpler points score, with an AUC of 0.86 on the full dataset
 | High | 11 to under 14 | 69 | 81.2% |
 | Very high | 14 or more | 44 | 90.9% |
 
+## Why the chatbot calls the model once
+
+The chatbot used to send ten requests to Gemini per assessment: one for the greeting, one to acknowledge each of the first eight answers, and one for the report. The requests ran one after another, and each one blocked the next question.
+
+**Bottleneck.** This is network latency, not computation. Scoring nine answers is almost instant, while every request is a full round trip to an external API.
+
+**What changed.** The nine questions are fixed in the code, so the next one never depended on the model. The greeting and the questions now appear immediately, and the only request left is the one that needs a language model: writing the report.
+
+| Per assessment | Before | After |
+|---|---|---|
+| Requests to Gemini | 10 | 1 |
+| Time spent waiting, if every reply took 1 second | 10 s | 1 s |
+
+The waiting time was measured with a stand-in for Gemini that always takes 1 second. Real replies vary, and the report is the longest one.
+
+**What else improves**
+
+- **Reliability:** one point of failure in place of ten. A dropped connection or a rate limit can no longer interrupt the questions.
+- **Cost:** nine fewer requests against the API quota for each patient.
+- **Privacy:** answers leave the browser once, not again with every question.
+
+**Trade-off.** Each answer gets a plain "Noted." instead of a sentence written by the model. The score, the risk level and the instructions for the report are unchanged.
+
 ## Run the app
 
 You need Node.js 20.19 or newer and a Gemini API key from [Google AI Studio](https://aistudio.google.com/app/apikey).
@@ -45,7 +68,7 @@ npm run dev
 
 Paste your key into `app/.env.local` before the last step, then open the address it prints. On Windows, use `copy` in place of `cp`.
 
-The key is sent from the browser, so run the app on your own computer only. Putting it online would show your key to anyone who visits. Without a key, the differential diagnosis tool still works and the chatbot doesn't.
+The key is sent from the browser, so run the app on your own computer only. Putting it online would show your key to anyone who visits. Without a key, the differential diagnosis tool still works, and the chatbot asks its questions but can't write the report.
 
 ## Run the analysis
 
@@ -90,4 +113,5 @@ Keep the pinned scikit-learn version. A newer one trains slightly different mode
 - A BMI typed as a plain number, like "25", now counts toward the score.
 - Scores ending in .5 fall in the same risk levels as in the analysis.
 - The app asks the nine questions itself, so none is skipped.
+- The chatbot calls the language model once per assessment, for the report, in place of ten times. See [Why the chatbot calls the model once](#why-the-chatbot-calls-the-model-once).
 - The report shows the PCOS rate measured at that risk level, in place of a percentage worked out from the points.
